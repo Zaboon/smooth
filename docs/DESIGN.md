@@ -214,6 +214,10 @@ tasks, in the property `TaskbandHWND`, and sends its requests there. Ours names 
 was running before Smooth started may go on talking to Explorer directly, and shows its badge here after its own next start. When
 Smooth ends, programs find Explorer's by themselves, and ours again with the next change of their badge.
 
+Explorer sometimes lifts its taskbar to a layer that other programs cannot reach. Then it is the first one again, and ours cannot get in front. So the
+property of Explorer's taskbar names our window too, and what it had is noted beside it in `SmoothRealTasks`. It is put back when Smooth ends, or by
+the guard when it could not.
+
 ## Limits and faces
 
 Plan limits are read, never asked for. `core/usage.rs` turns each source into the same accounts: the files T3 Code refreshes in

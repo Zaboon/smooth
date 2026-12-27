@@ -421,9 +421,48 @@ fn real_tasks() -> Option<HWND> {
         if IsWindow(Some(known)).as_bool() {
             return Some(known);
         }
-        let real = GetPropW(explorer()?, TASKS);
-        KNOWN.set(real.0 as isize);
-        (!real.is_invalid()).then_some(HWND(real.0))
+        let bar = explorer()?;
+        let real = kept(bar).or_else(|| foreign(GetPropW(bar, TASKS)))?;
+        KNOWN.set(id(real));
+        Some(real)
+    }
+}
+/// Where Explorer's own is noted while ours takes its place.
+const REAL: PCWSTR = w!("SmoothRealTasks");
+
+/// A list of tasks that is there and not ours, nor that of a copy before.
+unsafe fn foreign(h: HANDLE) -> Option<HWND> {
+    let h = HWND(h.0);
+    (unsafe { IsWindow(Some(h)) }.as_bool() && crate::wins::class(h) != "SmoothTasks").then_some(h)
+}
+unsafe fn kept(bar: HWND) -> Option<HWND> {
+    unsafe { foreign(GetPropW(bar, REAL)) }
+}
+/// Explorer can lift its taskbar to where no other program may follow, and then it is the first one that programs find.
+/// So it names our list of tasks as well. What it had is noted on the same window, for whoever has to put it back.
+unsafe fn stand_in(ours: HWND) {
+    unsafe {
+        let Some(bar) = explorer() else { return };
+        let now = GetPropW(bar, TASKS);
+        if now.0 == ours.0 {
+            return;
+        }
+        if let Some(real) = foreign(now) {
+            let _ = SetPropW(bar, REAL, Some(HANDLE(real.0)));
+        }
+        if kept(bar).is_some() {
+            let _ = SetPropW(bar, TASKS, Some(HANDLE(ours.0)));
+        }
+    }
+}
+/// Give Explorer its own list of tasks back. Safe to call at any time, from any process.
+pub fn return_tasks() {
+    unsafe {
+        let Some(bar) = explorer() else { return };
+        if let Some(real) = kept(bar).filter(|_| foreign(GetPropW(bar, TASKS)).is_none()) {
+            let _ = SetPropW(bar, TASKS, Some(HANDLE(real.0)));
+        }
+        let _ = RemovePropW(bar, REAL);
     }
 }
 
@@ -496,6 +535,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             }
             WM_TIMER => {
                 let bar = explorer().map_or(0, id);
+                // A new Explorer has a new list.
+                let ours = HWND(GetPropW(h, TASKS).0);
+                if crate::wins::class(ours) == "SmoothTasks" {
+                    stand_in(ours);
+                }
                 // Explorer raises its own window now and then; whoever is in front gets the icons.
                 let mut first = FindWindowW(w!("Shell_TrayWnd"), None).ok();
                 if first.is_some_and(|f| f != h) {
@@ -532,6 +576,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 LRESULT(0)
             }
             WM_DESTROY => {
+                return_tasks();
                 let _ = RemovePropW(h, TASKS);
                 PostQuitMessage(0);
                 LRESULT(0)
@@ -563,6 +608,9 @@ pub fn start(post: Post<Event>) {
         let tasks = CreateWindowExW(Default::default(), w!("SmoothTasks"), None, Default::default(), 0, 0, 0, 0, Some(HWND_MESSAGE), None, Some(hi.into()), None).ok();
         if let Some(t) = tasks.or_else(real_tasks) {
             let _ = SetPropW(h, TASKS, Some(HANDLE(t.0)));
+        }
+        if let Some(t) = tasks {
+            stand_in(t);
         }
         let bar = explorer().map_or(0, id);
         HOST.with_borrow_mut(|host| {
