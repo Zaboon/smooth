@@ -641,6 +641,9 @@ impl State {
     }
     /// The badge of an app is that of its first window that has one, or else its number.
     pub fn badge(&self, t: &Task) -> Option<Badge> {
+        if !self.cfg.bar.badges {
+            return None;
+        }
         let number = |id: &str| self.numbers.get(&id.to_lowercase());
         let of_window = || self.wins.iter().filter(|w| t.windows.contains(&w.hwnd)).find_map(|w| number(&w.aumid));
         let picture = t.windows.iter().find_map(|w| self.badges.get(w)).cloned();
@@ -715,6 +718,8 @@ mod tests {
         let shop = Task { id: "Shop.Chat_x!App".into(), windows: vec![], pinned: true };
         assert!(st.badge(&shop) == Some(Badge::Number("3".into())));
         assert!(st.badge(&task(&[10])).is_none());
+        st.cfg.bar.badges = false;
+        assert!(st.badge(&shop).is_none() && st.badge(&task(&[11])).is_none(), "switched off");
     }
     #[test]
     fn a_holiday_lasts_all_day() {

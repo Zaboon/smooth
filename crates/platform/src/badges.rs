@@ -6,6 +6,7 @@ use smooth_core::looks::Looks;
 use smooth_core::toast::badge;
 use std::collections::HashMap;
 use std::ffi::CStr;
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::Duration;
 
 /// What to write on the badge, by app. Nothing for one without a number. The ids are in small letters.
@@ -25,7 +26,9 @@ fn read(db: &Db) -> Option<Numbers> {
     Some(out)
 }
 
-pub fn start(post: Post<Numbers>) {
+/// Goes on until what it returns is dropped.
+pub fn start(post: Post<Numbers>) -> Sender<()> {
+    let (tx, rx) = channel();
     crate::util::thread("badges", move || {
         let mut last = Numbers::new();
         let mut looks = Looks::default();
@@ -47,9 +50,12 @@ pub fn start(post: Post<Numbers>) {
                 last.clone_from(&now);
                 post(now);
             }
-            std::thread::sleep(Duration::from_millis(1500));
+            if rx.recv_timeout(Duration::from_millis(1500)) == Err(RecvTimeoutError::Disconnected) {
+                break;
+            }
         }
     });
+    tx
 }
 
 #[cfg(test)]
