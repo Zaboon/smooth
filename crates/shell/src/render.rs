@@ -562,6 +562,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     // A red dot, the plainest badge there is.
     let round: Vec<u8> = (0..1024i32).flat_map(|i| if (i % 32 * 2 - 31).pow(2) + (i / 32 * 2 - 31).pow(2) < 900 { [60, 60, 230, 255] } else { [0; 4] }).collect();
     st.badges.insert(61, crate::ui::Badge::picture(32, 32, &round));
+    st.numbers.insert(st.apps[1].id.to_lowercase(), "3".into());
     st.switch = st.wins.iter().map(|w| w.hwnd).collect();
     st.selected = 1;
     let mut cover = vec![];

@@ -365,6 +365,8 @@ pub struct State {
     pub attention: HashSet<isize>,
     /// What programs put on their taskbar buttons, by window.
     pub badges: HashMap<isize, Badge>,
+    /// The numbers of Store apps, by app.
+    pub numbers: os::badges::Numbers,
     pub tasks: Vec<Task>,
     pub order: Vec<String>,
     pub taskbar_pins: Vec<String>,
@@ -457,6 +459,7 @@ impl State {
             active: 0,
             attention: Default::default(),
             badges: Default::default(),
+            numbers: Default::default(),
             agents: None,
             tasks: vec![],
             order: vec![],
@@ -636,9 +639,12 @@ impl State {
             waiting
         }
     }
-    /// The badge of an app is that of its first window that has one.
+    /// The badge of an app is that of its first window that has one, or else its number.
     pub fn badge(&self, t: &Task) -> Option<Badge> {
-        t.windows.iter().find_map(|w| self.badges.get(w)).cloned()
+        let number = |id: &str| self.numbers.get(&id.to_lowercase());
+        let of_window = || self.wins.iter().filter(|w| t.windows.contains(&w.hwnd)).find_map(|w| number(&w.aumid));
+        let picture = t.windows.iter().find_map(|w| self.badges.get(w)).cloned();
+        picture.or_else(|| number(&t.id).or_else(of_window).cloned().map(Badge::Number))
     }
     /// Does a program want the user?
     pub fn alert(&self, t: &Task) -> bool {
@@ -704,6 +710,11 @@ mod tests {
         st.badges.insert(11, b.clone());
         assert!(st.badge(&task(&[10, 11])).is_some_and(|x| x == b));
         assert!(st.badge(&task(&[10])).is_none() && st.badge(&task(&[])).is_none());
+        // A Store app has a number instead, with or without a window.
+        st.numbers.insert("shop.chat_x!app".into(), "3".into());
+        let shop = Task { id: "Shop.Chat_x!App".into(), windows: vec![], pinned: true };
+        assert!(st.badge(&shop) == Some(Badge::Number("3".into())));
+        assert!(st.badge(&task(&[10])).is_none());
     }
     #[test]
     fn a_holiday_lasts_all_day() {

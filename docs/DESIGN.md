@@ -218,6 +218,9 @@ Explorer sometimes lifts its taskbar to a layer that other programs cannot reach
 property of Explorer's taskbar names our window too, and what it had is noted beside it in `SmoothRealTasks`. It is put back when Smooth ends, or by
 the guard when it could not.
 
+Apps from the Store give their number to Windows instead, which keeps it in the list of its notifications (`platform/badges.rs`). That list is looked at
+only after it has changed.
+
 ## Limits and faces
 
 Plan limits are read, never asked for. `core/usage.rs` turns each source into the same accounts: the files T3 Code refreshes in

@@ -487,7 +487,7 @@ unsafe extern "system" fn tasks_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> L
     }
 }
 /// "Show badges on taskbar apps" in the settings of Windows.
-fn wanted() -> bool {
+pub(crate) fn wanted() -> bool {
     use windows::Win32::System::Registry::HKEY_CURRENT_USER;
     crate::util::reg_u32(HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarBadges") != Some(0)
 }
