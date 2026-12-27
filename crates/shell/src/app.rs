@@ -1952,7 +1952,7 @@ impl App {
                 self.dirty |= topic::TRAY;
             }
             tray::Event::Badges(v) => {
-                self.st.badges = v.into_iter().map(|(w, p)| (w, Bitmap::new(p.w, p.h, p.bgra.clone()))).collect();
+                self.st.badges = v.into_iter().map(|(w, p)| (w, crate::ui::Badge::picture(p.w, p.h, &p.bgra))).collect();
                 self.dirty |= topic::APPS;
             }
             tray::Event::Balloon { hwnd, title, body } => {

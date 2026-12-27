@@ -2,6 +2,7 @@
 //! anything that has to move is declared here and carried out by the compositor.
 use crate::state::*;
 use smooth_compose::{Align, Bitmap, Painter, TextStyle};
+use smooth_core::badge::{disc, Disc};
 use smooth_core::color::{Color, Palette};
 use smooth_core::{rect, Rect};
 use std::rc::Rc;
@@ -130,10 +131,35 @@ pub struct Sprite {
     pub key: String,
     pub r: Rect,
     pub draw: Drawn,
-    /// A small picture in its lower right corner.
-    pub badge: Option<Rc<Bitmap>>,
+    /// On its upper right corner.
+    pub badge: Option<Badge>,
     /// Grows when the pointer comes near.
     pub magnify: bool,
+}
+/// What an app wants to say on its icon.
+#[derive(Clone)]
+pub enum Badge {
+    /// Painted by the program itself.
+    Picture(Rc<Bitmap>),
+    /// The same, taken apart: the white on it, and what is known about it.
+    Disc(Rc<Bitmap>, Rc<Disc>),
+}
+impl PartialEq for Badge {
+    fn eq(&self, o: &Self) -> bool {
+        match (self, o) {
+            (Badge::Picture(a), Badge::Picture(b)) | (Badge::Disc(a, _), Badge::Disc(b, _)) => Rc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+impl Badge {
+    /// `bgra` is premultiplied.
+    pub fn picture(w: u32, h: u32, bgra: &[u8]) -> Badge {
+        match disc(w as usize, h as usize, bgra) {
+            Some(d) => Badge::Disc(Bitmap::new(w, h, d.ink.iter().flat_map(|a| [*a; 4]).collect()), d.into()),
+            None => Badge::Picture(Bitmap::new(w, h, bgra.to_vec())),
+        }
+    }
 }
 #[derive(Clone)]
 pub enum Drawn {
@@ -403,8 +429,13 @@ pub fn letter(p: &Painter, c: &Palette, name: &str, r: Rect) {
 }
 
 impl Sprite {
-    pub fn looks_like(&self, o: &Sprite) -> bool {
-        self.draw == o.draw && self.badge.as_ref().map(Rc::as_ptr) == o.badge.as_ref().map(Rc::as_ptr)
+    /// Where its badge goes: over the upper right corner and a little beyond, large enough to read a number, small enough to
+    /// leave the icon recognisable.
+    pub fn badge_at(&self) -> Option<Rect> {
+        self.badge.as_ref()?;
+        let r = self.r;
+        let n = (r.w * 0.6).round();
+        Some(rect(r.right() + (r.w * 0.22).round() - n, r.y - (r.w * 0.18).round(), n, n))
     }
 }
 
@@ -422,10 +453,17 @@ pub fn draw_sprite(p: &Painter, c: &Palette, s: &Sprite, r: Rect) {
             }
         }
     }
-    if let Some(b) = &s.badge {
-        // Large enough to read a number, small enough to leave the icon recognisable.
-        let n = (r.w * 0.6).round();
-        p.image_fit(b, rect(r.right() - n, r.bottom() - n, n, n), 1.0);
+}
+
+pub fn draw_badge(p: &Painter, b: &Badge, r: Rect) {
+    match b {
+        Badge::Picture(b) => p.image_fit(b, r, 1.0),
+        Badge::Disc(b, d) => {
+            let [red, green, blue] = d.color.map(u32::from);
+            p.fill(r, r.h / 2.0, smooth_core::color::rgb(red << 16 | green << 8 | blue));
+            let k = r.w / d.size;
+            p.image_fit(b, rect(r.cx() - d.middle.0 * k, r.cy() - d.middle.1 * k, b.w as f32 * k, b.h as f32 * k), 1.0);
+        }
     }
 }
 

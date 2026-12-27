@@ -415,6 +415,9 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
         }
         for s in &out.sprites {
             draw_sprite(p, &st.pal, s, s.r);
+            if let Some((b, r)) = s.badge.as_ref().zip(s.badge_at()) {
+                draw_badge(p, b, r);
+            }
         }
         if let Some((r, c)) = out.wave {
             for i in 0..5 {
@@ -557,8 +560,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     st.active = 21;
     st.attention.insert(61);
     // A red dot, the plainest badge there is.
-    let round = (0..1024i32).flat_map(|i| if (i % 32 * 2 - 31).pow(2) + (i / 32 * 2 - 31).pow(2) < 900 { [60, 60, 230, 255] } else { [0; 4] }).collect();
-    st.badges.insert(61, Bitmap::new(32, 32, round));
+    let round: Vec<u8> = (0..1024i32).flat_map(|i| if (i % 32 * 2 - 31).pow(2) + (i / 32 * 2 - 31).pow(2) < 900 { [60, 60, 230, 255] } else { [0; 4] }).collect();
+    st.badges.insert(61, crate::ui::Badge::picture(32, 32, &round));
     st.switch = st.wins.iter().map(|w| w.hwnd).collect();
     st.selected = 1;
     let mut cover = vec![];

@@ -1,4 +1,5 @@
 //! Everything the interface can show, and everything it can ask for.
+use crate::ui::Badge;
 use smooth_compose::Bitmap;
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{Color, Palette};
@@ -363,7 +364,7 @@ pub struct State {
     pub active: isize,
     pub attention: HashSet<isize>,
     /// What programs put on their taskbar buttons, by window.
-    pub badges: HashMap<isize, Rc<Bitmap>>,
+    pub badges: HashMap<isize, Badge>,
     pub tasks: Vec<Task>,
     pub order: Vec<String>,
     pub taskbar_pins: Vec<String>,
@@ -636,7 +637,7 @@ impl State {
         }
     }
     /// The badge of an app is that of its first window that has one.
-    pub fn badge(&self, t: &Task) -> Option<Rc<Bitmap>> {
+    pub fn badge(&self, t: &Task) -> Option<Badge> {
         t.windows.iter().find_map(|w| self.badges.get(w)).cloned()
     }
     /// Does a program want the user?
@@ -699,9 +700,9 @@ mod tests {
         let look = os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
         let task = |windows: &[isize]| Task { id: "a".into(), windows: windows.to_vec(), pinned: true };
-        let b = Bitmap::new(1, 1, vec![255; 4]);
+        let b = Badge::Picture(Bitmap::new(1, 1, vec![255; 4]));
         st.badges.insert(11, b.clone());
-        assert!(st.badge(&task(&[10, 11])).is_some_and(|x| Rc::ptr_eq(&x, &b)));
+        assert!(st.badge(&task(&[10, 11])).is_some_and(|x| x == b));
         assert!(st.badge(&task(&[10])).is_none() && st.badge(&task(&[])).is_none());
     }
     #[test]
